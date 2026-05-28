@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="data:application/manifest+json,{%22name%22:%22Podcast%20Teleprompter%22,%22short_name%22:%22Teleprompter%22,%22start_url%22:%22.%22,%22display%22:%22fullscreen%22,%22background_color%22:%22%23000000%22,%22theme_color%22:%22%234a90e2%22,%22orientation%22:%22portrait-primary%22,%22icons%22:[{%22src%22:%22data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect fill='%234a90e2' width='192' height='192'/><text x='96' y='120' font-size='80' font-weight='bold' fill='white' text-anchor='middle' font-family='sans-serif'>T</text></svg>%22,%22sizes%22:%22192x192%22,%22type%22:%22image/svg+xml%22}]}">
+<title>Podcast Teleprompter</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    height: 100%;
+    background: #000;
+    color: #fff;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    overflow: hidden;
+    overscroll-behavior: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  body { display: flex; flex-direction: column; }
+
+  /* ---------- SETUP SCREEN ---------- */
+  #setup {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    padding: max(env(safe-area-inset-top), 16px) 16px max(env(safe-area-inset-bottom), 16px);
+    overflow-y: auto;
+    background: #0a0a0a;
+  }
+  #setup h1 {
+    font-size: 22px;
+    font-weight: 600;
+    margin-bottom: 4px;
+  }
+  #setup .subtitle {
+    font-size: 13px;
+    color: #888;
+    margin-bottom: 20px;
+  }
+  #script {
+    width: 100%;
+    min-height: 200px;
+    flex: 1;
+    background: #1a1a1a;
+    border: 1px solid #2a2a2a;
+    border-radius: 12px;
+    color: #fff;
+    font-size: 16px;
+    padding: 14px;
+    resize: none;
+    font-family: inherit;
+    line-height: 1.5;
+    -webkit-user-select: text;
+    user-select: text;
+    margin-bottom: 16px;
+  }
+  #script:focus { outline: none; border-color: #4a90e2; }
+
+  .controls-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .control {
+    background: #1a1a1a;
+    border-radius: 12px;
+    padding: 12px 14px;
+  }
+  .control label {
+    display: block;
+    font-size: 12px;
+    color: #888;
+    margin-bottom: 6px;
+    font-weight: 500;
+  }
+  .control .value {
+    font-size: 18px;
+    font-weight: 600;
+    margin-bottom: 8px;
+  }
+  input[type="range"] {
+    width: 100%;
+    -webkit-appearance: none;
+    appearance: none;
+    height: 4px;
+    background: #333;
+    border-radius: 2px;
+    outline: none;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #4a90e2;
+    cursor: pointer;
+  }
+  input[type="range"]::-moz-range-thumb {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #4a90e2;
+    border: none;
+    cursor: pointer;
+  }
+
+  .toggle-row {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .toggle {
+    flex: 1;
+    background: #1a1a1a;
+    border: 1px solid #2a2a2a;
+    border-radius: 12px;
+    padding: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+  }
+  .toggle.active {
+    background: #1a3553;
+    border-color: #4a90e2;
+  }
+  .toggle .label {
+    font-size: 13px;
+    font-weight: 500;
+  }
+  .toggle .sub {
+    font-size: 11px;
+    color: #888;
+  }
+  .toggle.active .sub { color: #6ab0f3; }
+  .toggle .check {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: 2px solid #444;
+    flex-shrink: 0;
+    margin-left: 8px;
+  }
+  .toggle.active .check {
+    background: #4a90e2;
+    border-color: #4a90e2;
+    position: relative;
+  }
+  .toggle.active .check::after {
+    content: "";
+    position: absolute;
+    left: 4px;
+    top: 1px;
+    width: 5px;
+    height: 9px;
+    border: solid white;
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+  }
+
+  #start-btn {
+    width: 100%;
+    background: #4a90e2;
+    color: white;
+    border: none;
+    border-radius: 12px;
+    padding: 18px;
+    font-size: 18px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  #start-btn:active { background: #3a7bc8; }
+
+  /* ---------- PROMPTER SCREEN ---------- */
+  #prompter {
+    display: none;
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+    background: #000;
+  }
+  #prompter.active { display: flex; flex-direction: column; }
+
+  #progress-bar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: 3px;
+    background: #4a90e2;
+    width: 0%;
+    z-index: 10;
+    transition: width 0.2s linear;
+  }
+
+  #scroll-area {
+    flex: 1;
+    overflow: hidden;
+    position: relative;
+  }
+  #scroll-content {
+    position: absolute;
+    width: 100%;
+    padding: 50vh 20px;
+    font-size: 36px;
+    line-height: 1.4;
+    font-weight: 500;
+    text-align: center;
+    will-change: transform;
+    word-wrap: break-word;
+  }
+  #scroll-content.mirror-h { transform: scaleX(-1); }
+  #scroll-content.mirror-v { transform: scaleY(-1); }
+  #scroll-content.mirror-both { transform: scale(-1, -1); }
+
+  /* Reading guide line */
+  #guide-line {
+    position: absolute;
+    top: 40%;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: rgba(74, 144, 226, 0.3);
+    pointer-events: none;
+    z-index: 5;
+    display: none;
+  }
+  #guide-line.visible { display: block; }
+
+  /* Edge fades */
+  #scroll-area::before, #scroll-area::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 80px;
+    pointer-events: none;
+    z-index: 3;
+  }
+  #scroll-area::before {
+    top: 0;
+    background: linear-gradient(to bottom, #000, transparent);
+  }
+  #scroll-area::after {
+    bottom: 0;
+    background: linear-gradient(to top, #000, transparent);
+  }
+
+  /* Bottom controls */
+  #prompter-controls {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    padding: 12px 16px max(env(safe-area-inset-bottom), 16px);
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    gap: 8px;
+    background: linear-gradient(to top, rgba(0,0,0,0.9), transparent);
+    z-index: 20;
+    transition: opacity 0.3s;
+  }
+  #prompter-controls.hidden { opacity: 0; pointer-events: none; }
+
+  .pc-btn {
+    background: rgba(40, 40, 40, 0.9);
+    border: 1px solid #333;
+    color: white;
+    border-radius: 50%;
+    width: 50px;
+    height: 50px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 20px;
+    flex-shrink: 0;
+  }
+  .pc-btn:active { background: rgba(60, 60, 60, 0.9); }
+  .pc-btn.play {
+    width: 64px;
+    height: 64px;
+    background: #4a90e2;
+    border-color: #4a90e2;
+    font-size: 24px;
+  }
+  .pc-btn.play:active { background: #3a7bc8; }
+
+  .pc-speed {
+    background: rgba(40, 40, 40, 0.9);
+    border: 1px solid #333;
+    color: white;
+    border-radius: 20px;
+    padding: 0 14px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 500;
+  }
+  .pc-speed input { width: 80px; }
+
+  /* Countdown */
+  #countdown {
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 50;
+    background: rgba(0,0,0,0.7);
+  }
+  #countdown.active { display: flex; }
+  #countdown-num {
+    font-size: 140px;
+    font-weight: 700;
+    color: #4a90e2;
+  }
+
+  /* Tap hint */
+  #tap-hint {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    color: #666;
+    font-size: 13px;
+    z-index: 4;
+    text-align: center;
+    pointer-events: none;
+    transition: opacity 0.3s;
+  }
+  #tap-hint.hidden { opacity: 0; }
+
+  /* Wake lock indicator */
+  #wake-indicator {
+    position: absolute;
+    top: 8px;
+    right: 12px;
+    font-size: 10px;
+    color: #555;
+    z-index: 10;
+    padding-top: env(safe-area-inset-top);
+  }
+
+  @media (max-height: 600px) {
+    #scroll-content { font-size: 28px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ============ SETUP SCREEN ============ -->
+<div id="setup">
+  <h1>Teleprompter</h1>
+  <p class="subtitle">Paste your script, then tap start</p>
+
+  <textarea id="script" placeholder="Paste your podcast script here..."></textarea>
+
+  <div class="controls-grid">
+    <div class="control">
+      <label>Font size</label>
+      <div class="value"><span id="font-val">36</span>px</div>
+      <input type="range" id="font-size" min="20" max="64" value="36" step="2">
+    </div>
+    <div class="control">
+      <label>Scroll speed</label>
+      <div class="value"><span id="speed-val">5</span></div>
+      <input type="range" id="speed" min="1" max="15" value="5" step="1">
+    </div>
+  </div>
+
+  <div class="toggle-row">
+    <div class="toggle" data-toggle="mirrorH">
+      <div>
+        <div class="label">Mirror H</div>
+        <div class="sub">Flip horizontal</div>
+      </div>
+      <div class="check"></div>
+    </div>
+    <div class="toggle" data-toggle="mirrorV">
+      <div>
+        <div class="label">Mirror V</div>
+        <div class="sub">Flip vertical</div>
+      </div>
+      <div class="check"></div>
+    </div>
+  </div>
+
+  <div class="toggle-row">
+    <div class="toggle active" data-toggle="countdown">
+      <div>
+        <div class="label">Countdown</div>
+        <div class="sub">3-2-1 before start</div>
+      </div>
+      <div class="check"></div>
+    </div>
+    <div class="toggle" data-toggle="guide">
+      <div>
+        <div class="label">Guide line</div>
+        <div class="sub">Reading marker</div>
+      </div>
+      <div class="check"></div>
+    </div>
+  </div>
+
+  <button id="start-btn">Start prompter</button>
+</div>
+
+<!-- ============ PROMPTER SCREEN ============ -->
+<div id="prompter">
+  <div id="progress-bar"></div>
+  <div id="wake-indicator">●</div>
+
+  <div id="scroll-area">
+    <div id="guide-line"></div>
+    <div id="scroll-content"></div>
+    <div id="tap-hint">Tap anywhere to play/pause<br>Double-tap to show controls</div>
+  </div>
+
+  <div id="countdown"><div id="countdown-num">3</div></div>
+
+  <div id="prompter-controls">
+    <button class="pc-btn" id="btn-back" aria-label="Back">✕</button>
+    <button class="pc-btn" id="btn-restart" aria-label="Restart">↺</button>
+    <button class="pc-btn play" id="btn-play" aria-label="Play/Pause">▶</button>
+    <div class="pc-speed">
+      <span>Speed</span>
+      <input type="range" id="speed-live" min="1" max="15" value="5" step="1">
+      <span id="speed-live-val">5</span>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  // ---------- State ----------
+  const state = {
+    fontSize: 36,
+    speed: 5,
+    mirrorH: false,
+    mirrorV: false,
+    countdown: true,
+    guide: false,
+    playing: false,
+    position: 0,
+    contentHeight: 0,
+    rafId: null,
+    lastT: 0,
+    wakeLock: null,
+    controlsTimer: null,
+  };
+
+  // ---------- Load saved settings ----------
+  function loadSettings() {
+    try {
+      const saved = JSON.parse(localStorage.getItem('teleprompter_settings') || '{}');
+      Object.assign(state, saved);
+      const savedScript = localStorage.getItem('teleprompter_script');
+      if (savedScript) document.getElementById('script').value = savedScript;
+    } catch(e) {}
+  }
+  function saveSettings() {
+    try {
+      const { fontSize, speed, mirrorH, mirrorV, countdown, guide } = state;
+      localStorage.setItem('teleprompter_settings', JSON.stringify({ fontSize, speed, mirrorH, mirrorV, countdown, guide }));
+    } catch(e) {}
+  }
+  function saveScript() {
+    try { localStorage.setItem('teleprompter_script', document.getElementById('script').value); } catch(e) {}
+  }
+
+  // ---------- Setup UI ----------
+  const $ = id => document.getElementById(id);
+
+  function syncSetupUI() {
+    $('font-size').value = state.fontSize;
+    $('font-val').textContent = state.fontSize;
+    $('speed').value = state.speed;
+    $('speed-val').textContent = state.speed;
+    document.querySelectorAll('.toggle').forEach(t => {
+      const key = t.dataset.toggle;
+      t.classList.toggle('active', !!state[key]);
+    });
+  }
+
+  $('font-size').addEventListener('input', e => {
+    state.fontSize = parseInt(e.target.value);
+    $('font-val').textContent = state.fontSize;
+    saveSettings();
+  });
+  $('speed').addEventListener('input', e => {
+    state.speed = parseInt(e.target.value);
+    $('speed-val').textContent = state.speed;
+    saveSettings();
+  });
+  document.querySelectorAll('.toggle').forEach(t => {
+    t.addEventListener('click', () => {
+      const key = t.dataset.toggle;
+      state[key] = !state[key];
+      t.classList.toggle('active', state[key]);
+      saveSettings();
+    });
+  });
+  $('script').addEventListener('input', saveScript);
+
+  // ---------- Start prompter ----------
+  $('start-btn').addEventListener('click', () => {
+    const text = $('script').value.trim();
+    if (!text) {
+      $('script').focus();
+      $('script').placeholder = 'Please add a script first!';
+      return;
+    }
+    startPrompter(text);
+  });
+
+  function applyMirror() {
+    const c = $('scroll-content');
+    c.classList.remove('mirror-h','mirror-v','mirror-both');
+    if (state.mirrorH && state.mirrorV) c.classList.add('mirror-both');
+    else if (state.mirrorH) c.classList.add('mirror-h');
+    else if (state.mirrorV) c.classList.add('mirror-v');
+  }
+
+  async function requestWakeLock() {
+    try {
+      if ('wakeLock' in navigator) {
+        state.wakeLock = await navigator.wakeLock.request('screen');
+      }
+    } catch(e) { /* unsupported */ }
+  }
+  function releaseWakeLock() {
+    if (state.wakeLock) { state.wakeLock.release().catch(()=>{}); state.wakeLock = null; }
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && $('prompter').classList.contains('active')) {
+      requestWakeLock();
+    }
+  });
+
+  function startPrompter(text) {
+    // Hide setup, show prompter
+    $('setup').style.display = 'none';
+    $('prompter').classList.add('active');
+
+    // Render text — split paragraphs
+    const html = text.split(/\n\n+/).map(p =>
+      `<p style="margin-bottom: 1em;">${escapeHtml(p).replace(/\n/g, '<br>')}</p>`
+    ).join('');
+    const content = $('scroll-content');
+    content.innerHTML = html;
+    content.style.fontSize = state.fontSize + 'px';
+
+    // Sync live speed slider
+    $('speed-live').value = state.speed;
+    $('speed-live-val').textContent = state.speed;
+
+    // Guide line
+    $('guide-line').classList.toggle('visible', state.guide);
+
+    applyMirror();
+    requestWakeLock();
+
+    // Measure
+    requestAnimationFrame(() => {
+      state.contentHeight = content.scrollHeight;
+      state.position = 0;
+      content.style.transform = getTransform(0);
+      showControls();
+      if (state.countdown) runCountdown(() => play());
+      else play();
+    });
+  }
+
+  function escapeHtml(s) {
+    return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  function getTransform(pos) {
+    const base = `translateY(${-pos}px)`;
+    return base;
+  }
+
+  // Mirror applied via CSS class on element — but we need transform for scroll, so combine
+  // We'll use a wrapper approach: scroll-content gets translateY, mirror via the existing class transforms.
+  // CSS classes already define transform - so we must put translate on a child, OR build combined transform.
+  // Simpler: build combined transform string here.
+  function applyTransform() {
+    const c = $('scroll-content');
+    let t = `translateY(${-state.position}px)`;
+    if (state.mirrorH && state.mirrorV) t += ' scale(-1,-1)';
+    else if (state.mirrorH) t += ' scaleX(-1)';
+    else if (state.mirrorV) t += ' scaleY(-1)';
+    c.style.transform = t;
+    // Remove the css mirror classes since we're handling it manually now
+    c.classList.remove('mirror-h','mirror-v','mirror-both');
+  }
+
+  // ---------- Animation ----------
+  function tick(t) {
+    if (!state.playing) return;
+    if (!state.lastT) state.lastT = t;
+    const dt = (t - state.lastT) / 1000;
+    state.lastT = t;
+    // Speed: 1-15 → pixels per second roughly 20-300
+    const pxPerSec = state.speed * 20;
+    state.position += pxPerSec * dt;
+
+    const maxPos = state.contentHeight; // already includes padding top/bottom (50vh each)
+    if (state.position >= maxPos) {
+      state.position = maxPos;
+      pause();
+    }
+    applyTransform();
+    updateProgress();
+    state.rafId = requestAnimationFrame(tick);
+  }
+
+  function play() {
+    if (state.playing) return;
+    state.playing = true;
+    state.lastT = 0;
+    $('btn-play').textContent = '❚❚';
+    state.rafId = requestAnimationFrame(tick);
+  }
+  function pause() {
+    state.playing = false;
+    $('btn-play').textContent = '▶';
+    if (state.rafId) cancelAnimationFrame(state.rafId);
+  }
+  function togglePlay() {
+    if (state.playing) pause(); else play();
+  }
+  function restart() {
+    pause();
+    state.position = 0;
+    applyTransform();
+    updateProgress();
+    if (state.countdown) runCountdown(() => play());
+    else play();
+  }
+  function updateProgress() {
+    const pct = state.contentHeight > 0 ? (state.position / state.contentHeight) * 100 : 0;
+    $('progress-bar').style.width = Math.min(100, pct) + '%';
+  }
+
+  // ---------- Countdown ----------
+  function runCountdown(cb) {
+    const el = $('countdown');
+    const num = $('countdown-num');
+    el.classList.add('active');
+    let n = 3;
+    num.textContent = n;
+    const interval = setInterval(() => {
+      n--;
+      if (n <= 0) {
+        clearInterval(interval);
+        el.classList.remove('active');
+        cb();
+      } else {
+        num.textContent = n;
+      }
+    }, 800);
+  }
+
+  // ---------- Controls ----------
+  function showControls() {
+    $('prompter-controls').classList.remove('hidden');
+    clearTimeout(state.controlsTimer);
+    state.controlsTimer = setTimeout(() => {
+      if (state.playing) $('prompter-controls').classList.add('hidden');
+    }, 3000);
+  }
+
+  $('btn-play').addEventListener('click', e => { e.stopPropagation(); togglePlay(); showControls(); });
+  $('btn-restart').addEventListener('click', e => { e.stopPropagation(); restart(); showControls(); });
+  $('btn-back').addEventListener('click', e => {
+    e.stopPropagation();
+    pause();
+    releaseWakeLock();
+    $('prompter').classList.remove('active');
+    $('setup').style.display = 'flex';
+  });
+
+  $('speed-live').addEventListener('input', e => {
+    state.speed = parseInt(e.target.value);
+    $('speed-live-val').textContent = state.speed;
+    saveSettings();
+    showControls();
+  });
+
+  // Tap on scroll area: single = play/pause, double = show controls
+  let tapTimer = null;
+  let lastTap = 0;
+  $('scroll-area').addEventListener('click', () => {
+    $('tap-hint').classList.add('hidden');
+    const now = Date.now();
+    if (now - lastTap < 300) {
+      // Double tap
+      clearTimeout(tapTimer);
+      showControls();
+      lastTap = 0;
+    } else {
+      lastTap = now;
+      tapTimer = setTimeout(() => {
+        togglePlay();
+      }, 300);
+    }
+  });
+
+  // Swipe up/down on scroll area to manually scrub when paused
+  let touchStartY = null;
+  $('scroll-area').addEventListener('touchstart', e => {
+    touchStartY = e.touches[0].clientY;
+  }, { passive: true });
+  $('scroll-area').addEventListener('touchmove', e => {
+    if (touchStartY === null || state.playing) return;
+    const dy = touchStartY - e.touches[0].clientY;
+    state.position = Math.max(0, Math.min(state.contentHeight, state.position + dy * 0.5));
+    applyTransform();
+    updateProgress();
+    touchStartY = e.touches[0].clientY;
+  }, { passive: true });
+  $('scroll-area').addEventListener('touchend', () => { touchStartY = null; });
+
+  // Prevent pinch zoom on prompter screen
+  document.addEventListener('gesturestart', e => {
+    if ($('prompter').classList.contains('active')) e.preventDefault();
+  });
+
+  // ---------- Init ----------
+  loadSettings();
+  syncSetupUI();
+
+  // Default script
+  if (!$('script').value) {
+    $('script').value = "Welcome back to the show. I'm your host, and today we're diving into something I've been thinking about all week.\n\nBefore we get into it, let me tell you about our sponsor...\n\n[Sponsor read here]\n\nOkay, so here's the thing. The question I keep coming back to is this: what makes a conversation actually matter?\n\nLet's get into it.";
+  }
+})();
+</script>
+</body>
+</html>
